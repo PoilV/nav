@@ -1,0 +1,170 @@
+# AGENTS.md
+
+本文件写给在本仓库工作的 AI 编码代理，也适用于人类贡献者。动代码前先读完；约定要改，先改本文件。
+
+## 维护本文件
+
+AGENTS.md 是活文档，随对话演进，不是一次性产物。出现以下情况时，在当轮就更新本文件，不要留到以后：
+
+- **标准变了**：WHATWG / W3C / Ecma 发布新版本，规范地址、模块状态或 Baseline 门槛变化 → 更新 §3。
+- **用户明确要求记住**：如“以后都这样”“记到 AGENTS 里”“这个约定别再犯”。
+- **对话里形成新约定**：目录结构、依赖、命名、交互模式等已确认的决定，例如“维持单文件、不拆分”。
+- **规则与代码不一致**：要么改代码，要么改规则，并在本文件写明取舍，不能两边各说各话。
+
+维护方式：
+
+- 小步改：只动相关小节，不整体重排；新规则放进对应章节，没有合适章节再开新节。
+- 写清“为什么”和边界（什么情况下不适用），不要只写“要这样做”。
+- 改完在回复里用一句话说明改了哪一节、为什么。
+- 会话内的临时偏好不写入；只有跨会话仍然成立、且用户确认过的才写。
+- 规则过时或被推翻时直接改写或删除，不叠加互相矛盾的条目。
+
+## 1. 这是什么项目
+
+纯静态个人导航站，托管在 GitHub Pages。无构建、无 CI、无包管理器、无测试框架。
+
+| 文件 | 职责 |
+|---|---|
+| `index.html` | 站点入口：搜索、分类卡片、侧栏导航、图标加载，样式与脚本内联 |
+| `admin.html` | 在线管理页：编辑 `links.json`，经 GitHub Contents API 提交并轮询 Pages 部署 |
+| `links.json` | 唯一数据文件（分类 + 链接），也是唯一需要日常维护的内容 |
+| `favicon.svg` | 手绘 2×2 卡片网格图标，取系统色 |
+| `README.md` | 面向使用者的说明 + 实现说明（为什么这样写） |
+| `AGENTS.md` | 本文件：代理约定、标准与已确认取舍 |
+
+运行时只有一个第三方依赖：`pinyin-pro`（unpkg CDN），`index.html` 和 `admin.html` 都加载；加载失败时主页退回原文匹配，管理页跳过排序。
+
+## 2. 运行与验证
+
+没有 `npm install`，也没有 `npm test`。本地预览必须走 HTTP，`file://` 下 `fetch("links.json")` 会失败：
+
+```bash
+python -m http.server 8000
+# 打开 http://localhost:8000/
+```
+
+`admin.html` 需要细粒度 PAT（仓库 Contents 读写；想看部署结果再加 Pages 只读），令牌只存在浏览器 `localStorage`。改完按 §7 手动过一遍，不要为了“方便测试”引入构建链。
+
+验证子路径：在仓库父目录起服务，打开 `http://localhost:8000/nav/`（`nav` 换成实际目录名），确认页面和 `links.json` 都能正常加载。
+
+## 3. 权威标准（判断行为时以这些为准）
+
+优先级：**规范（normative）> 兼容性数据 > MDN/教程/博客**。MDN 不是标准，但查用法和兼容性最快，定位是二级来源。
+
+### 3.1 HTML —— WHATWG 活标准
+
+- 规范：<https://html.spec.whatwg.org/>
+- 开发者版（内容相同、更好读）：<https://html.spec.whatwg.org/dev/>
+- 活标准没有“HTML6”这种版本号，以当前页面为准。W3C 的 HTML 5.2 是历史文档，不作依据。
+
+### 3.2 CSS —— W3C CSS 工作组，按模块发布
+
+- 当前模块集合（锚点）：[CSS Snapshot 2026](https://www.w3.org/TR/css-2026/)
+- 已发布规范列表：<https://www.w3.org/TR/css/>
+- 各模块状态表：<https://www.w3.org/Style/CSS/current-work>
+- 编辑器草案：<https://drafts.csswg.org/>
+
+没有“CSS4 单文件”。查某个属性时先定位所属模块（如 Colors、Flexbox、Cascade）。**WD/ED 是草案，不是标准**；只有 CR/PR/REC 或 Snapshot 收录的模块才可作为实现依据。
+
+### 3.3 JavaScript —— ECMA-262（Ecma International）
+
+- 当前版本：ECMAScript 2026（第 17 版，2026-06）<https://262.ecma-international.org/>
+- 活草案（含已进入 Stage 4 的提案）：<https://tc39.es/ecma262/>
+- 提案阶段：<https://github.com/tc39/proposals>
+
+ECMA-262 只定义**语言核心**（语法、内置对象、语义）。DOM、`fetch`、`IntersectionObserver`、`localStorage` 都不在里面，见 3.4。Stage 3 及以下的提案不要用于生产代码。
+
+### 3.4 Web API —— WHATWG / W3C
+
+- DOM、Fetch、URL、HTML 等由 WHATWG 维护；`IntersectionObserver` 等由 W3C 维护。
+- 开发者入口：<https://developer.mozilla.org/en-US/docs/Web/API>，具体接口再回对应规范核对。
+- 本项目大量使用这一类 API（`fetch`、`URL`、`AbortController`、`IntersectionObserver`、`localStorage`、`getComputedStyle`），查行为时不要只看语言标准。
+
+### 3.5 无障碍 —— W3C
+
+- WCAG 2.2：<https://www.w3.org/TR/WCAG22/>
+- WAI-ARIA 1.2（最新 REC；1.3 仍是 WD）：<https://www.w3.org/TR/wai-aria-1.2/>
+- 实践模式（模式与键盘交互）：<https://www.w3.org/WAI/ARIA/apg/>
+
+### 3.6 GitHub API 与 Pages（`admin.html` 直接依赖）
+
+- REST API：<https://docs.github.com/en/rest>
+- Pages：<https://docs.github.com/en/pages>
+- REST API 当前版本是 `2026-03-10`；`admin.html` 仍显式用 `2022-11-28`（在支持期内）。升级前先看 breaking changes。
+- 用到的是 Contents API（读文件拿 `sha`、PUT 提交）、Pages builds（轮询部署状态）、细粒度 PAT 权限模型。改管理页前先核对当前 API 版本与字段。
+
+### 3.7 兼容性判断
+
+- Baseline：<https://web.dev/baseline>
+- MDN 兼容数据（BCD）：<https://github.com/mdn/browser-compat-data>
+- 快速查表：<https://caniuse.com/>
+
+新特性先确认 Baseline；本项目按“近两年主流浏览器可用”执行，达不到就降级或不用。
+
+## 4. 代码约定
+
+- 2 空格缩进、双引号、语句结尾分号；用 `const` / 箭头函数；小工具函数集中在脚本顶部。
+- CSS 走 `:root` 自定义属性 + 系统颜色（`Canvas`、`Field`、`CanvasText`、`AccentColor`），暗色模式靠 `color-scheme` 自动跟随，不写死颜色；全站唯一断点 `56.25em`；不用 `!important`。
+- 代码里不写注释（HTML/CSS/JS/SVG 都不写）；原因和取舍写进 `README.md` 的「实现说明」一节。改行为前先读，改完同步。
+- 任何拼进 HTML 的字符串一律过 `esc()`；`links.json` 视为不可信输入。
+- 保持单文件：样式和脚本内联在各自页面里。新增共享 JS/CSS 文件前先确认必要性。
+- 站内地址一律用相对路径：`href="admin.html"`、`src="favicon.svg"`、`fetch("links.json")`、`href="./"`；禁止 `/admin.html`、`/links.json` 这类根相对路径，也不要用 `location.origin` 拼站内地址。站点可能被反向代理到子路径（如 `/nav/`），根相对路径会指到代理根。跨域资源（unpkg、favicon.im、api.github.com）才用完整的 `https://` URL。
+- 排序统一用 pinyin-pro 的 `pyKey`（拼音转写后转小写、去非字母数字）：首页渲染时按它排，管理页保存前按同一规则重排 `links.json`。两处逻辑必须一致；不要换成 `Intl.Collator`（会把中英文按脚本分组，不是按读音交错）。
+- 现有交互是刻意设计，重构前说明收益：搜索防抖 200ms、侧栏单状态 `nav-open`（抽屉/常驻只是 CSS 形态差异）、图标懒加载与探测缓存、`--headerh`/`--navw` 由 JS 实测。
+
+## 5. 数据与部署
+
+- `links.json` 格式：
+
+  ```json
+  { "categories": [ { "name": "AI模型", "icon": "🤖",
+      "links": [ { "url": "https://example.com/", "name": "示例", "icon": "https://…" }, "https://example.com/" ] } ] }
+  ```
+
+  `links` 里的字符串等价于 `{ "url": "..." }`，解析时必须继续兼容。
+- 写入保持 2 空格缩进 + 末尾换行（与管理页生成的格式一致）。
+- `links.json` 保持拼音序：分类按 `name`、链接按 `name`（缺省用域名）。管理页保存时会自动重排；手工改乱后页面仍按拼音显示，但文件要等下次保存才恢复有序。
+- 不写死账号/仓库：仓库由当前网址或 `localStorage` 推导，复刻后应自动指向自己的仓库。
+- 反向代理到非 GitHub Pages 域名时，管理页的仓库推导会留空；用 `?repo=owner/name` 或设置区填一次，不要为此写死仓库或改成绝对路径。
+- 管理页提交信息保持 `通过 admin 页面更新 links.json`；PUT 必须带 `sha`，遇到 409 提示重新加载而不是覆盖。
+- 令牌只存 `localStorage`，绝不写入仓库、日志或代码。
+- 不改部署方式：推送到 `main`，GitHub Pages 自动发布，约 1 分钟生效。
+
+## 6. 外部资源必须可失败
+
+- `pinyin-pro` 加载失败：主页退回原文匹配；管理页跳过排序（保持原顺序），不要用 fallback key 覆盖文件。
+- `favicon.im` 失败或返回非图片 → 首字母回退块。
+- 新增任何外部资源，都要有“挂掉时页面仍可用”的路径，并在 README 的「实现说明」里写清楚。
+
+## 7. 改动后自检
+
+- [ ] `python -m http.server` 打开主页，控制台无报错
+- [ ] 搜索：中文、全拼、首字母都能命中；清空后恢复
+- [ ] 侧栏：☰ 开合、Esc 关闭、遮罩点击关闭、滚动高亮正确
+- [ ] 窄屏（< 900px）与宽屏、系统深色与浅色各看一遍
+- [ ] 图标：手动 `icon` → favicon.im → 首字母三级回退仍成立
+- [ ] `admin.html`：加载、增删改、必填标红、无令牌时给出明确错误；保存后 `links.json` 为拼音序
+- [ ] `links.json` 能被 `JSON.parse`，字符串链接仍兼容，顺序为拼音序
+- [ ] 代码里没有注释；行为变化已同步到 README 的「实现说明」
+- [ ] 站内引用都是相对路径；假设挂在 `/nav/` 子路径下仍能打开
+- [ ] `git diff` 只含预期文件；无令牌、无整体格式化噪音
+
+## 8. 不要做
+
+- 不引入构建工具、框架、包管理器、后端或数据库。
+- 不在代码里写注释。
+- 不写 `/xxx` 根相对路径，也不要用 `location.origin` 拼站内地址。
+- 不删除降级路径与无障碍属性（`aria-*`、`:focus-visible`、语义标签）。
+- 不凭记忆写 API，不拿 MDN/博客当规范依据。
+- 不为“更现代”整体重写文件；用小而聚焦的 diff。
+- 不提交任何形式的密钥或令牌。
+
+## 9. 已确认的取舍
+
+- 不拆分 CSS/JS：两个页面都不到 400 行，拆分的收益小于成本。
+- 不做手动排序：顺序由 pinyin-pro 的拼音 key 自动决定。
+- 管理页保留 PAT 一键部署，不做 issue/PR 或 Worker 流程（个人使用）。
+- 目前不投入无障碍改造；已有的 `aria-*`、`:focus-visible`、语义标签保留不删。
+- `admin.html` 也加载 pinyin-pro（unpkg），接受“管理页执行第三方脚本”的风险；如果要收回，改为仓库内自托管同一文件。
+- 站内引用只用相对路径，兼容反向代理到子路径。
+- 代码零注释，原因集中在 README 的「实现说明」。

@@ -1,14 +1,15 @@
 # 导航
 
-个人导航站，托管在 GitHub Pages。纯静态：无 CI、无抓取管道、无缓存数据，全部内容维护在 [links.json](links.json)，可通过 [admin.html](admin.html) 在线编辑并一键部署。
+个人导航站，托管在 GitHub Pages。纯静态：无 CI、无抓取管道、无缓存数据，全部内容维护在 [links.json](links.json)，可通过 [admin.html](admin.html) 在线编辑并一键部署。实现上的取舍和原因见文末的[实现说明](#实现说明)。
 
 ## 目录结构
 
 ```
 ├── index.html                  # 站点入口，纯静态单文件
 ├── admin.html                  # 在线管理页（顶栏齿轮按钮进入）
-├── links.json                  # 链接与分类（唯一需要维护的数据文件）
+├── links.json                  # 链接与分类（唯一需要维护的数据文件，已按拼音排序）
 ├── favicon.svg                 # 站点图标（手绘的卡片网格 SVG）
+├── AGENTS.md                   # AI 协作约定（标准、取舍、自检）
 └── README.md
 ```
 
@@ -38,7 +39,7 @@
 | `icon`（链接） | 选填 | 手动指定图标地址（优先级最高），见下文图标机制 |
 
 - 只写 URL 字符串也合法，等价于 `{"url": "..."}`。
-- 分类和链接的显示顺序不用管：页面按拼音自动排序。
+- 分类和链接的显示顺序不用管：页面按拼音自动排序，管理页保存时也会把 `links.json` 重排成同一顺序。
 
 ## 页面特性
 
@@ -54,7 +55,7 @@
 
 ## 维护
 
-- **在线管理（推荐）**：主页点顶栏齿轮进入 [admin.html](admin.html)（也可以直接打开本站的 `admin.html`）。首次粘贴一个细粒度 PAT（只授权本仓库 Contents 读写），之后即可在页面上增删改分类和链接并一键部署，无需本地 git
+- **在线管理（推荐）**：主页点顶栏齿轮进入 [admin.html](admin.html)（也可以直接打开本站的 `admin.html`）。首次粘贴一个细粒度 PAT（只授权本仓库 Contents 读写），之后即可在页面上增删改分类和链接并一键部署（保存时会按拼音重排），无需本地 git
 - **加链接**：在对应分类的 `links` 数组里加一行，名字看一眼站点标签页标题抄进去即可
 - **换分类图标**：改分类的 `icon` 字段为任意 Emoji，如 `"🎮"`（Windows 用 `Win` + `.` 输入，或从别处复制粘贴）
 - **图标不对**（例如服务商返回了 App 图标）：把 `icon` 换成正确的 URL
@@ -63,6 +64,49 @@
 
 ## 致谢
 
-- [pinyin-pro](https://github.com/zh-lx/pinyin-pro) - 中文/英文混合名称的拼音排序
+- [pinyin-pro](https://github.com/zh-lx/pinyin-pro) - 中文/英文混合名称的拼音排序（主页与管理页）
 - [favicon.im](https://favicon.im) - 站点图标服务
 - [unpkg](https://unpkg.com) - pinyin-pro 的 CDN 分发
+
+## 实现说明
+
+本节记录“为什么这样写”。代码里不写注释，非显然的取舍集中在这里；改行为时同步更新。
+
+<details>
+<summary>展开：index.html / admin.html / links.json / favicon.svg 的关键取舍</summary>
+
+### index.html
+
+- **单文件、无构建**：两个页面各自内联样式和脚本，复制 `index.html`、`admin.html`、`links.json` 就能跑；不引入打包器、框架或依赖链。
+- **系统色 + `color-scheme`**：`Canvas` / `Field` / `CanvasText` / `AccentColor` 自动跟随系统明暗与强调色，不维护主题表；`color-mix` 用来做半透明边框、阴影和遮罩。
+- **唯一断点 `56.25em`**：默认 16px 下等于 900px；用 `em` 是为了跟随用户默认字号缩放。手机抽屉和桌面常驻只是 CSS 里的两种形态，JS 只读 `--nav-mode`，不在两边各写一份断点。
+- **`--headerh` / `--navw` 由 JS 实测**：顶栏高度用于侧栏 padding 和锚点滚动偏移；侧栏宽度只增不减，搜索过滤时不会抖动。
+- **排序用 `pyKey`**：pinyin-pro 转写后去声调、转小写、去掉非字母数字，得到纯 ASCII key，中英文按读音混排；CDN 失败时退回原文匹配，页面仍可用。
+- **搜索防抖 200ms**：避免每次按键都全量重绘；匹配范围包括名字、URL、全拼和拼音首字母。
+- **图标三级链**：手动 `icon` → favicon.im（带 `throw-error-on-404=true`，避免拿到默认占位图）→ 首字母块。先用 `Image` 预探测并缓存结果，失败不缓存以便重试；`IntersectionObserver` 提前 200px 加载。
+- **侧栏单状态 `nav-open`**：按钮的 `aria-expanded` 同步；Esc 和遮罩都能关闭；抽屉模式点完分类自动收起，桌面常驻则保留。滚动高亮用 `IntersectionObserver` 的中间判定带，避免顶部/底部误判。
+- **仓库链接只由网址推导**：`*.github.io` 用户页取域名、项目页取路径首段，自定义域名用管理页存过的 `nav-admin-repo`；推不出来就移除链接，避免指向别人的仓库。这样复刻或改名都不用改代码。
+- **卡片新标签打开**：`target="_blank"` 配 `rel="noopener noreferrer"`，避免新页面拿到 `window.opener`。
+
+### admin.html
+
+- **仓库识别优先级**：`?repo=` → `localStorage` → `*.github.io` 推导 → 空。空的时候提示手填，不写死账号/仓库。
+- **PAT 只存 `localStorage`**：细粒度令牌，只授权本仓库 Contents 读写；只想看部署状态再加 Pages 只读。令牌不写入仓库、日志或代码。
+- **保存前按首页同一套 `pyKey` 重排**：分类和链接都排，保证 `links.json` 与页面同序；pinyin-pro 没加载时跳过排序，避免用 fallback 顺序覆盖文件。
+- **保存后重绘编辑区**：让编辑区立刻反映重排结果，和文件顺序一致。
+- **`sha` 与 409**：PUT 必须带 `sha`；冲突时提示重新加载，不覆盖别人的修改。JSON 用 2 空格缩进 + 末尾换行，提交信息固定。
+- **部署轮询**：提交后最多轮询 24 次、每次 5 秒；查不到状态就提示“稍后刷新”，不阻塞保存。
+- **Base64 兼容 UTF-8**：用 `escape`/`unescape` 的历史写法处理中文；这是遗留实现，新代码不要照抄。
+
+### links.json
+
+- **唯一数据文件**：分类和链接按拼音序保存；管理页保存时重排；页面加载时再排一次，手工改乱也不影响显示。
+- **字符串链接兼容**：`"https://..."` 等价于 `{ "url": "..." }`，解析时必须继续支持。
+- **格式稳定**：2 空格缩进 + 末尾换行，减少无意义 diff。
+
+### favicon.svg
+
+- **2×2 卡片网格**：对应站点的分类卡片；左上角用强调色标记“当前分类”，其余 50% 透明。
+- **系统色**：`CanvasText` + `AccentColor`，随系统明暗和强调色变化；`color-scheme: light dark` 让 SVG 也参与配色。
+
+</details>

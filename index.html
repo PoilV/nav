@@ -15,16 +15,14 @@
     --border: color-mix(in srgb, CanvasText 16%, transparent);
     --accent: AccentColor;
     --shadow: 0 1px 3px color-mix(in srgb, CanvasText 15%, transparent);
-    /* 侧栏形态：drawer = 手机抽屉（浮层 + 遮罩），docked = 桌面常驻（推开内容）。
-       只在这里和唯一的媒体查询里定义，JS 读它来判断，不再各写一遍断点 */
+
     --nav-mode: drawer;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { scroll-padding-top: calc(var(--headerh, 0px) + 8px); } /* 锚点滚动留出顶栏高度（顶栏高由 JS 量） */
+  html { scroll-padding-top: calc(var(--headerh, 0px) + 8px); }
   body { background: var(--bg); color: var(--text); min-height: 100vh; transition: background .3s, color .3s; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* 顶栏 */
   header {
     position: sticky; top: 0; z-index: 30;
     display: flex; align-items: center; gap: 12px;
@@ -56,11 +54,10 @@
   #search:focus { border-color: var(--accent); }
   .admin-link:hover { border-color: var(--accent); color: var(--accent); }
 
-  /* 左侧导航：收起是唯一默认态，html.nav-open 是唯一开关（手机/桌面共用） */
   #sideNav {
     position: fixed; top: 0; bottom: 0; left: 0; z-index: 20;
     width: max-content; min-width: var(--navw, 0px);
-    padding: calc(var(--headerh, 0px) + 14px) 10px 20px; overflow-y: auto; /* 顶栏高度由 JS 量，不写死 */
+    padding: calc(var(--headerh, 0px) + 14px) 10px 20px; overflow-y: auto;
     background: var(--bg); border-right: 1px solid var(--border);
     transform: translateX(-100%); visibility: hidden;
     transition: transform .2s, visibility .2s;
@@ -81,9 +78,8 @@
     background: color-mix(in srgb, CanvasText 20%, transparent);
     display: none;
   }
-  html.nav-open #navBackdrop { display: block; } /* 抽屉模式才铺遮罩，桌面由下面的媒体查询关掉 */
+  html.nav-open #navBackdrop { display: block; }
 
-  /* 主体 */
   main { transition: margin-left .2s; }
   #status { text-align: center; font-size: 13px; padding: 24px 0; }
   #status:empty { display: none; }
@@ -124,12 +120,10 @@
   footer a { color: inherit; text-decoration: none; }
   footer a:hover { color: var(--accent); }
 
-  /* 全站唯一断点：56.25em = 默认字号下的 900px（em 会跟着用户的默认字号缩放）。
-     手机/桌面的差异只有这三行，形态本身由同一个 nav-open 类驱动 */
   @media (min-width: 56.25em) {
     :root { --nav-mode: docked; }
     html.nav-open main { margin-left: var(--navw, 0px); }
-    html.nav-open #navBackdrop { display: none; } /* 常驻侧栏不遮内容 */
+    html.nav-open #navBackdrop { display: none; }
   }
 </style>
 </head>
@@ -155,13 +149,11 @@
 </main>
 
 <script>
-// ---------- 工具函数 ----------
 const escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = s => String(s).replace(/[&<>"']/g, c => escMap[c]);
 const hostOf = url => { try { return new URL(url, location.href).hostname; } catch (e) { return ""; } };
 const normalize = l => typeof l === "string" ? { url: l } : l;
 const nameOf = l => l.name || hostOf(l.url) || "";
-// 拼音排序/搜索键；CDN 失败时退回原文匹配
 const py = (s, opts = {}) => {
   try {
     if (window.pinyin) return window.pinyin(s, { toneType: "none", type: "array", ...opts }).join("").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -175,7 +167,6 @@ const searchText = l => {
   return [l.url, n, pyKey(n), pyFirst(n)].join(" ").toLowerCase();
 };
 
-// ---------- 站点图标（手动 icon → favicon.im → 首字母回退） ----------
 const iconCandidates = link => {
   const out = [];
   if (link.icon) out.push(link.icon);
@@ -188,7 +179,7 @@ const showFallback = img => {
   img.remove();
   if (fb) fb.style.display = "flex";
 };
-const iconCache = new Map(); // 探测结果缓存；失败不缓存，允许重试
+const iconCache = new Map();
 const probeIcon = src => {
   if (!iconCache.has(src)) {
     const p = new Promise(resolve => {
@@ -208,7 +199,6 @@ async function setIcon(img, link) {
   showFallback(img);
 }
 
-// ---------- 数据与渲染 ----------
 const content = document.getElementById("content");
 const status = document.getElementById("status");
 const search = document.getElementById("search");
@@ -216,9 +206,7 @@ const sideNav = document.getElementById("sideNav");
 const navToggle = document.getElementById("navToggle");
 const navBackdrop = document.getElementById("navBackdrop");
 const header = document.querySelector("header");
-// 侧栏形态由 CSS 定义（--nav-mode），JS 只读它，不重复写断点
 const isDrawer = () => getComputedStyle(document.documentElement).getPropertyValue("--nav-mode").trim() !== "docked";
-// 量布局：顶栏高度（侧栏 padding 与锚点滚动偏移都基于它）+ 侧栏宽度（只增不减，搜索过滤时不抖）
 let navW = 0;
 const measure = () => {
   document.documentElement.style.setProperty("--headerh", header.offsetHeight + "px");
@@ -292,7 +280,6 @@ function render(q) {
   status.textContent = msg;
 }
 
-// ---------- 左侧导航：只有一个 nav-open 状态，手机抽屉 / 桌面常驻是 CSS 里的形态差异 ----------
 const navIsOpen = () => document.documentElement.classList.contains("nav-open");
 function setNavOpen(open) {
   document.documentElement.classList.toggle("nav-open", open);
@@ -302,7 +289,7 @@ navToggle.addEventListener("click", () => setNavOpen(!navIsOpen()));
 navBackdrop.addEventListener("click", () => setNavOpen(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") setNavOpen(false); });
 addEventListener("resize", measure);
-measure(); // 首帧就把 --headerh / --navw 量出来
+measure();
 
 sideNav.addEventListener("click", e => {
   const a = e.target.closest("a");
@@ -310,10 +297,9 @@ sideNav.addEventListener("click", e => {
   e.preventDefault();
   const sec = document.getElementById(a.hash.slice(1));
   if (sec) sec.scrollIntoView({ behavior: "smooth" });
-  if (isDrawer()) setNavOpen(false); // 抽屉模式点完就收起；常驻模式留着
+  if (isDrawer()) setNavOpen(false);
 });
 
-// ---------- 滚动高亮 ----------
 let navObserver = null;
 function bindNavObserver() {
   if (navObserver) navObserver.disconnect();
@@ -327,7 +313,6 @@ function bindNavObserver() {
   content.querySelectorAll("section").forEach(s => navObserver.observe(s));
 }
 
-// ---------- 图标懒加载 ----------
 let iconObserver = null;
 function bindIconObserver() {
   if (iconObserver) iconObserver.disconnect();
@@ -342,21 +327,18 @@ function bindIconObserver() {
   content.querySelectorAll("a.card").forEach(a => iconObserver.observe(a));
 }
 
-// ---------- 页脚仓库链接：只靠当前网址推（不写死账号/仓库，复刻后自动指向自己的仓库）----------
 (() => {
   const a = document.getElementById("repoLink");
   const host = location.hostname;
-  // 用户页 <owner>.github.io：仓库名就是域名本身；项目页：路径首段是仓库名（首段带 "." 说明是用户页里的文件）
   const seg = location.pathname.split("/").filter(Boolean)[0] || "";
   const repo = /\.github\.io$/i.test(host)
     ? host.split(".")[0] + "/" + (seg.includes(".") ? host : seg || host)
-    : (localStorage.getItem("nav-admin-repo") || ""); // 自定义域名：用管理页里填过的仓库
-  if (!repo) { a.remove(); return; } // 推不出来就不显示，免得链到别人的仓库
+    : (localStorage.getItem("nav-admin-repo") || "");
+  if (!repo) { a.remove(); return; }
   a.href = "https://github.com/" + repo;
   a.textContent = repo.split("/")[0] + " · 个人导航 · GitHub";
 })();
 
-// ---------- 启动 ----------
 loadLinks().then(ok => {
   linksFailed = !ok;
   dataLoaded = true;
@@ -367,7 +349,6 @@ search.addEventListener("input", e => {
   clearTimeout(debounceId);
   debounceId = setTimeout(() => { if (dataLoaded) render(e.target.value); }, 200);
 });
-// pinyin-pro 是同步 script，到这里必然已加载；CDN 失败时退回原文匹配
 if (window.pinyinPro) window.pinyin = window.pinyinPro.pinyin;
 </script>
 </body>
