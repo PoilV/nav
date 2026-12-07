@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>导航</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<script src="https://unpkg.com/pinyin-pro"></script>
 <style>
   :root {
     color-scheme: light dark;
@@ -153,6 +152,7 @@ const escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#
 const esc = s => String(s).replace(/[&<>"']/g, c => escMap[c]);
 const hostOf = url => { try { return new URL(url, location.href).hostname; } catch (e) { return ""; } };
 const normalize = l => typeof l === "string" ? { url: l } : l;
+const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? String(u) : "";
 const nameOf = l => l.name || hostOf(l.url) || "";
 const py = (s, opts = {}) => {
   try {
@@ -167,6 +167,23 @@ const searchText = l => {
   return [l.url, n, pyKey(n), pyFirst(n)].join(" ").toLowerCase();
 };
 
+let pinyinPending = null;
+const loadPinyin = () => {
+  if (window.pinyin) return Promise.resolve();
+  if (!pinyinPending) {
+    pinyinPending = new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/pinyin-pro";
+      s.async = true;
+      s.onload = () => { window.pinyin = window.pinyinPro && window.pinyinPro.pinyin; resolve(); };
+      s.onerror = () => resolve();
+      document.head.append(s);
+    });
+  }
+  return pinyinPending;
+};
+const sortByKey = list => window.pinyin ? list.sort((a, b) => a.key.localeCompare(b.key)) : list;
+
 const iconCandidates = link => {
   const out = [];
   if (link.icon) out.push(link.icon);
@@ -175,6 +192,7 @@ const iconCandidates = link => {
   return out;
 };
 const showFallback = img => {
+  if (!img.isConnected) return;
   const fb = img.parentElement.querySelector(".fb");
   img.remove();
   if (fb) fb.style.display = "flex";
@@ -194,7 +212,9 @@ const probeIcon = src => {
 };
 async function setIcon(img, link) {
   for (const c of iconCandidates(link)) {
-    if (await probeIcon(c)) { img.src = c; return; }
+    const ok = await probeIcon(c);
+    if (!img.isConnected) return;
+    if (ok) { img.src = c; return; }
   }
   showFallback(img);
 }
@@ -254,15 +274,13 @@ function cardHTML(link) {
 function render(q) {
   q = (q || "").trim().toLowerCase();
   let html = "", nav = "", total = 0;
-  const cats = config.categories
-    .map(cat => ({ cat, key: pyKey(cat.name || "") }))
-    .sort((a, b) => a.key.localeCompare(b.key));
+  const cats = sortByKey(config.categories.map(cat => ({ cat, key: pyKey(cat.name || "") })));
   cats.forEach((entry, i) => {
-    const links = (entry.cat.links || [])
+    const links = sortByKey((entry.cat.links || [])
       .map(normalize)
+      .filter(l => safeUrl(l.url))
       .filter(l => !q || searchText(l).includes(q))
-      .map(link => ({ link, key: pyKey(nameOf(link)) }))
-      .sort((a, b) => a.key.localeCompare(b.key));
+      .map(link => ({ link, key: pyKey(nameOf(link)) })));
     if (!links.length) return;
     const icon = entry.cat.icon ? `<span class="ico" aria-hidden="true">${esc(entry.cat.icon)}</span>` : "";
     nav += `<a href="#cat-${i}">${icon}<span class="name">${esc(entry.cat.name)}</span></a>`;
@@ -273,6 +291,7 @@ function render(q) {
   sideNav.innerHTML = nav;
   measure();
   bindNavObserver();
+  if (isAtBottom()) activateLast();
   bindIconObserver();
   let msg = "";
   if (linksFailed && !total) msg = "数据加载失败，请检查网络后刷新重试";
@@ -281,6 +300,12 @@ function render(q) {
 }
 
 const navIsOpen = () => document.documentElement.classList.contains("nav-open");
+const isAtBottom = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+const activateLast = () => {
+  const items = sideNav.querySelectorAll("a");
+  const last = items[items.length - 1];
+  if (last) items.forEach(a => a.classList.toggle("active", a === last));
+};
 function setNavOpen(open) {
   document.documentElement.classList.toggle("nav-open", open);
   navToggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -288,6 +313,7 @@ function setNavOpen(open) {
 navToggle.addEventListener("click", () => setNavOpen(!navIsOpen()));
 navBackdrop.addEventListener("click", () => setNavOpen(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") setNavOpen(false); });
+addEventListener("scroll", () => { if (isAtBottom()) activateLast(); }, { passive: true });
 addEventListener("resize", measure);
 measure();
 
@@ -304,6 +330,7 @@ let navObserver = null;
 function bindNavObserver() {
   if (navObserver) navObserver.disconnect();
   navObserver = new IntersectionObserver(entries => {
+    if (isAtBottom()) return;
     for (const en of entries) {
       if (en.isIntersecting) {
         sideNav.querySelectorAll("a").forEach(a => a.classList.toggle("active", a.hash === "#" + en.target.id));
@@ -339,6 +366,9 @@ function bindIconObserver() {
   a.textContent = repo.split("/")[0] + " · 个人导航 · GitHub";
 })();
 
+loadPinyin().then(() => {
+  if (dataLoaded && window.pinyin) render(search.value);
+});
 loadLinks().then(ok => {
   linksFailed = !ok;
   dataLoaded = true;
@@ -349,7 +379,6 @@ search.addEventListener("input", e => {
   clearTimeout(debounceId);
   debounceId = setTimeout(() => { if (dataLoaded) render(e.target.value); }, 200);
 });
-if (window.pinyinPro) window.pinyin = window.pinyinPro.pinyin;
 </script>
 </body>
 </html>

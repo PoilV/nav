@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>导航 · 管理</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<script src="https://unpkg.com/pinyin-pro"></script>
 <style>
   :root {
     color-scheme: light dark;
@@ -14,6 +13,8 @@
     --text: CanvasText;
     --border: color-mix(in srgb, CanvasText 16%, transparent);
     --accent: AccentColor;
+    --on-accent: AccentColorText;
+    --alert: color-mix(in srgb, AccentColor 72%, CanvasText);
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: var(--bg); color: var(--text); min-height: 100vh; }
@@ -34,7 +35,7 @@
     font-size: 13px;
   }
   button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   main { max-width: 860px; margin: 20px auto; padding: 0 24px 80px; }
   #status {
     font-size: 13px; padding: 10px 14px; border-radius: 8px;
@@ -42,8 +43,8 @@
     margin-bottom: 14px; display: none;
   }
   #status.err {
-    border-color: color-mix(in srgb, #e11d48 60%, transparent);
-    color: color-mix(in srgb, #e11d48 70%, CanvasText);
+    border-color: color-mix(in srgb, var(--alert) 60%, transparent);
+    color: var(--alert);
   }
   details {
     border: 1px solid var(--border); border-radius: 10px;
@@ -58,18 +59,18 @@
     border: 1px solid var(--border); background: var(--card); color: var(--text); outline: none;
   }
   input:focus { border-color: var(--accent); }
-  input.bad { border-color: #e11d48; }
+  input.bad { border-color: var(--alert); }
   .hint { font-size: 12px; opacity: .75; margin-bottom: 12px; line-height: 1.6; }
   .cat { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; background: var(--card); }
   .cat-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .cat-head .cat-name { flex: 1; min-width: 140px; font-weight: 600; }
   .cat-head .cat-icon { width: 150px; }
-  .cat-head .del-cat { margin-left: auto; color: color-mix(in srgb, #e11d48 80%, CanvasText); }
+  .cat-head .del-cat { margin-left: auto; color: var(--alert); }
   .link-row { display: flex; gap: 8px; margin-bottom: 8px; }
   .link-row input.link-url { flex: 2.2; }
   .link-row input.link-name { flex: 1.2; }
   .link-row input.link-icon { flex: 1.2; }
-  .link-row .del-link { flex-shrink: 0; width: 34px; padding: 8px 0; color: color-mix(in srgb, #e11d48 80%, CanvasText); }
+  .link-row .del-link { flex-shrink: 0; width: 34px; padding: 8px 0; color: var(--alert); }
   .add-link, #addCat { width: 100%; border-style: dashed; background: transparent; margin-top: 2px; }
   #addCat { margin-bottom: 24px; padding: 10px; }
 </style>
@@ -120,12 +121,27 @@ const REPO = (() => {
 })();
 const API = "https://api.github.com";
 const TOKEN_KEY = "nav-admin-token";
+const hasToken = () => !!localStorage.getItem(TOKEN_KEY);
+let pinyinPending = null;
+const loadPinyin = () => {
+  if (window.pinyin) return Promise.resolve();
+  if (!pinyinPending) {
+    pinyinPending = new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/pinyin-pro";
+      s.async = true;
+      s.onload = () => { window.pinyin = window.pinyinPro && window.pinyinPro.pinyin; resolve(); };
+      s.onerror = () => resolve();
+      document.head.append(s);
+    });
+  }
+  return pinyinPending;
+};
 let state = null;
 let sha = null;
 let dirty = false;
 
 const $ = id => document.getElementById(id);
-window.pinyin = window.pinyinPro && window.pinyinPro.pinyin;
 const status = $("status");
 const repoInput = $("repo");
 repoInput.value = REPO;
@@ -147,6 +163,7 @@ const py = (s, opts = {}) => {
 };
 const pyKey = s => py(s) || String(s).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
 const hostOf = url => { try { return new URL(url, location.href).hostname; } catch (e) { return ""; } };
+const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? String(u) : "";
 const nameOf = l => l.name || hostOf(l.url) || "";
 const withKey = (items, get) => items
   .map(item => ({ item, key: pyKey(get(item)) }))
@@ -170,19 +187,19 @@ function setStatus(msg, isErr) {
 
 async function api(path, opts = {}) {
   const token = localStorage.getItem(TOKEN_KEY);
-  if (!token) throw new Error("未设置访问令牌，请在上方“访问令牌设置”里粘贴");
   if (!REPO) throw new Error("无法从当前网址识别仓库，请在“访问令牌设置”里填写 owner/name");
-  const r = await fetch(`${API}/repos/${REPO}/${path}`, {
-    ...opts,
-    headers: {
-      "Authorization": "Bearer " + token,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Accept": "application/vnd.github+json",
-      ...(opts.headers || {}),
-    },
-  });
+  const headers = {
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Accept": "application/vnd.github+json",
+    ...(opts.headers || {}),
+  };
+  if (token) headers.Authorization = "Bearer " + token;
+  const r = await fetch(`${API}/repos/${REPO}/${path}`, { ...opts, headers });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`${r.status} ${j.message || r.statusText}`);
+  if (!r.ok) {
+    if (!token) throw new Error(`只读加载失败（${r.status}）：仓库可能是私有的或触发了 API 限流，请先设置访问令牌`);
+    throw new Error(`${r.status} ${j.message || r.statusText}`);
+  }
   return j;
 }
 
@@ -192,7 +209,7 @@ $("tokenSave").addEventListener("click", () => {
   const v = tokenInput.value.trim();
   if (!v) { setStatus("令牌不能为空", true); return; }
   localStorage.setItem(TOKEN_KEY, v);
-  setStatus("令牌已保存 ✓ 可以点“重新加载”开始编辑");
+  setStatus(state && sha ? "令牌已保存 ✓ 可以直接保存部署" : "令牌已保存 ✓ 可以点“重新加载”开始编辑");
 });
 $("tokenClear").addEventListener("click", () => {
   localStorage.removeItem(TOKEN_KEY);
@@ -236,7 +253,8 @@ async function load() {
     renderEditor();
     dirty = false;
     const total = state.categories.reduce((n, c) => n + (c.links || []).length, 0);
-    setStatus(`已加载：${state.categories.length} 个分类、${total} 条链接`);
+    const info = `${state.categories.length} 个分类、${total} 条链接`;
+    setStatus(hasToken() ? `已加载：${info}` : `已加载（只读）：${info}；设置访问令牌后才能保存`);
   } catch (e) {
     setStatus("加载失败：" + e.message, true);
   }
@@ -285,8 +303,9 @@ function collect() {
       const lname = row.querySelector(".link-name");
       const licon = row.querySelector(".link-icon");
       [url, lname, licon].forEach(x => x.classList.remove("bad"));
-      if (!url.value.trim()) { url.classList.add("bad"); bad.push(url); return; }
-      const link = { url: url.value.trim() };
+      const v = url.value.trim();
+      if (!v || !safeUrl(v)) { url.classList.add("bad"); bad.push(url); return; }
+      const link = { url: v };
       if (lname.value.trim()) link.name = lname.value.trim();
       if (licon.value.trim()) link.icon = licon.value.trim();
       links.push(link);
@@ -300,9 +319,15 @@ function collect() {
 }
 
 async function save() {
+  if (!hasToken()) {
+    document.querySelector("details").open = true;
+    setStatus("未设置访问令牌：当前是只读预览，先在“访问令牌设置”里粘贴令牌并保存，再回来保存部署", true);
+    tokenInput.focus();
+    return;
+  }
   if (!state || !sha) { setStatus("请先加载数据", true); return; }
   const data = collect();
-  if (!data) { setStatus("有必填项未填写（分类名 / 链接网址），已标红", true); return; }
+  if (!data) { setStatus("有必填项未填写或网址不是 http(s) 链接，已标红", true); return; }
   setStatus("提交中…");
   try {
     const res = await api("contents/links.json", {
@@ -342,7 +367,8 @@ async function pollDeploy(commitSha) {
   setStatus("已提交 ✓（部署耗时较久，稍后刷新主页查看）");
 }
 
-if (localStorage.getItem(TOKEN_KEY)) load();
+loadPinyin();
+load();
 </script>
 </body>
 </html>
