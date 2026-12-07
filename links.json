@@ -520,6 +520,14 @@
         {
           "url": "https://lemmy.dbzer0.com/c/GenP",
           "name": "GenP 社区"
+        },
+        {
+          "url": "https://60s-demo.viki.moe/",
+          "name": "60s 聚合信息流"
+        },
+        {
+          "url": "https://newsnow.busiyi.world/",
+          "name": "NewsNow"
         }
       ],
       "icon": "💬"
