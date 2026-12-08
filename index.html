@@ -314,7 +314,7 @@ navToggle.addEventListener("click", () => setNavOpen(!navIsOpen()));
 navBackdrop.addEventListener("click", () => setNavOpen(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") setNavOpen(false); });
 addEventListener("scroll", () => { if (isAtBottom()) activateLast(); }, { passive: true });
-addEventListener("resize", measure);
+new ResizeObserver(measure).observe(header, { box: "border-box" });
 measure();
 
 sideNav.addEventListener("click", e => {

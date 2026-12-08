@@ -176,8 +176,8 @@ function sortCategories(categories) {
     return c;
   });
 }
-const b64Decode = b64 => decodeURIComponent(escape(atob(b64.replace(/\s/g, ""))));
-const b64Encode = s => btoa(unescape(encodeURIComponent(s)));
+const b64Decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64Encode = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(""));
 
 function setStatus(msg, isErr) {
   status.textContent = msg;
