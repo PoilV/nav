@@ -94,7 +94,9 @@ ECMA-262 只定义**语言核心**（语法、内置对象、语义）。DOM、`
 
 - REST API：<https://docs.github.com/en/rest>
 - Pages：<https://docs.github.com/en/pages>
-- REST API 当前版本是 `2026-03-10`；`admin.html` 仍显式用 `2022-11-28`（在支持期内）。升级前先看 breaking changes。
+- REST API 当前版本是 `2026-03-10`，`admin.html` 显式用它；**不带版本头时请求会默认落回 `2022-11-28`**，所以这个头不能删。
+- `2022-11-28` 的支持期到 2028-03-10。`2026-03-10` 的 breaking changes 里与本项目相关的只有一条：列举目录时 submodule 的 `type` 从 `file` 变成 `submodule`；本站读的是单个文件，不受影响。
+- **本文件里的版本号也会过期**：改管理页前先查上面的 api-versions / breaking-changes 两个文档，再信这里。
 - 用到的是 Contents API（读文件拿 `sha`、PUT 提交）、Pages builds（轮询部署状态）、细粒度 PAT 权限模型。改管理页前先核对当前 API 版本与字段。
 
 ### 3.7 兼容性判断
@@ -104,6 +106,8 @@ ECMA-262 只定义**语言核心**（语法、内置对象、语义）。DOM、`
 - 快速查表：<https://caniuse.com/>
 
 新特性先确认 Baseline；本项目按“近两年主流浏览器可用”执行，达不到就降级或不用。
+
+**用户主用 Firefox**：新特性先确认 Firefox 可用，再按 Baseline 看 Chromium / Safari。只在 Chromium 上验证过不算通过；本机只有 Edge 时，Edge 的结果只能当参考，不能当结论。
 
 ## 4. 代码约定
 
@@ -157,6 +161,7 @@ ECMA-262 只定义**语言核心**（语法、内置对象、语义）。DOM、`
 - [ ] 屏蔽 unpkg 时主页仍显示（文件顺序），搜索仍可用；放行后刷新能恢复拼音序
 - [ ] 侧栏：☰ 开合、Esc 关闭、遮罩点击关闭、滚动高亮正确
 - [ ] 窄屏（< 900px）与宽屏、系统深色与浅色各看一遍
+- [ ] 在 Firefox 里过一遍（主用浏览器；只在 Chromium 验证过不算过）
 - [ ] 图标：手动 `icon` → favicon.im → 首字母三级回退仍成立
 - [ ] 新增 CDN 库时：确认它仍在维护且使用面广；屏蔽该 CDN 后页面仍可读（§6）
 - [ ] `admin.html`：无令牌时只读预览并明确提示、加载、增删改、必填与非法协议标红；保存后 `links.json` 为拼音序
