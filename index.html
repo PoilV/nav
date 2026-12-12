@@ -13,6 +13,8 @@
     --text: CanvasText;
     --border: color-mix(in srgb, CanvasText 16%, transparent);
     --accent: AccentColor;
+    --on-accent: AccentColorText;
+    --alert: color-mix(in srgb, AccentColor 72%, CanvasText);
     --shadow: 0 1px 3px color-mix(in srgb, CanvasText 15%, transparent);
 
     --nav-mode: drawer;
@@ -35,10 +37,12 @@
     width: 36px; height: 36px; flex-shrink: 0;
     border: 1px solid var(--border); border-radius: 8px;
     background: var(--card); color: var(--text); cursor: pointer;
+    font: inherit;
     text-decoration: none;
   }
   .nav-toggle .ico, .admin-link .ico { font-size: 17px; line-height: 1; }
   .nav-toggle:hover { border-color: var(--accent); }
+  #editToggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .search-box {
     flex: 1; min-width: 0; max-width: 520px; margin: 0 auto;
     position: relative; display: flex; align-items: center;
@@ -119,10 +123,75 @@
   footer a { color: inherit; text-decoration: none; }
   footer a:hover { color: var(--accent); }
 
+  html.editing a.card:hover { box-shadow: 0 0 0 2px var(--accent); }
+  .sec-tools { display: flex; gap: 6px; margin-left: auto; }
+  .sec-tools button, #addCat {
+    padding: 4px 10px; font: inherit; font-size: 12px;
+    border: 1px dashed var(--border); border-radius: 8px;
+    background: transparent; color: var(--text); cursor: pointer;
+  }
+  .sec-tools button:hover, #addCat:hover { border-color: var(--accent); color: var(--accent); }
+  #addCat { display: block; margin: 8px auto 48px; padding: 9px 18px; }
+
+  #saveBar {
+    position: fixed; left: 50%; bottom: 18px; z-index: 40;
+    display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+    max-width: calc(100vw - 24px); padding: 10px 12px;
+    font-size: 13px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 8px 24px color-mix(in srgb, CanvasText 18%, transparent);
+    transform: translateX(-50%);
+  }
+  html.editing #saveBar { display: flex; }
+  #saveBar button {
+    padding: 7px 12px; font: inherit; font-size: 13px; white-space: nowrap;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--text); cursor: pointer;
+  }
+  #saveBar button:hover { border-color: var(--accent); }
+  #saveBar button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  #saveBar button[disabled] { opacity: .5; cursor: default; }
+  #editStatus { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; opacity: .85; }
+  #editStatus.err { color: var(--alert); opacity: 1; }
+
+  dialog {
+    width: min(400px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    padding: 18px;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: var(--card); color: var(--text);
+  }
+  dialog::backdrop { background: color-mix(in srgb, CanvasText 25%, transparent); }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .dlg-head h2 { font-size: 15px; }
+  .dlg-head a { font-size: 12px; color: var(--accent); text-decoration: none; }
+  dialog label { display: block; font-size: 12px; margin-bottom: 10px; }
+  dialog input {
+    display: block; width: 100%; margin-top: 4px; padding: 8px 10px;
+    font: inherit; font-size: 13px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  dialog input:focus { border-color: var(--accent); }
+  dialog .err { min-height: 1em; margin-bottom: 8px; font-size: 12px; color: var(--alert); }
+  dialog .hint { margin-bottom: 12px; font-size: 12px; line-height: 1.6; opacity: .8; }
+  dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 14px 0 0; padding: 0; }
+  dialog menu button {
+    padding: 8px 14px; font: inherit; font-size: 13px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--text); cursor: pointer;
+  }
+  dialog menu button:hover { border-color: var(--accent); }
+  dialog menu button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  dialog menu button.danger { margin-right: auto; color: var(--alert); }
+
   @media (min-width: 56.25em) {
     :root { --nav-mode: docked; }
     html.nav-open main { margin-left: var(--navw, 0px); }
     html.nav-open #navBackdrop { display: none; }
+    #saveBar { justify-content: flex-end; }
+    #editStatus { flex: 1 1 auto; max-width: 42vw; text-align: left; }
   }
 </style>
 </head>
@@ -135,7 +204,7 @@
     <span class="ico" aria-hidden="true">🔍</span>
     <input id="search" type="search" placeholder="搜索" aria-label="搜索" autocomplete="off" spellcheck="false">
   </div>
-  <a class="admin-link" href="admin.html" aria-label="管理设置"><span class="ico" aria-hidden="true">⚙️</span></a>
+  <button id="editToggle" class="admin-link" type="button" aria-label="编辑模式" aria-pressed="false"><span class="ico" aria-hidden="true">✎</span></button>
 </header>
 
 <nav id="sideNav" aria-label="分类导航"></nav>
@@ -146,6 +215,57 @@
   <div id="content"></div>
   <footer><a id="repoLink" href="https://github.com/" target="_blank" rel="noopener noreferrer">个人导航 · GitHub</a></footer>
 </main>
+
+<div id="saveBar">
+  <span id="editStatus"></span>
+  <button id="settingsBtn" type="button">设置</button>
+  <button id="revertBtn" type="button">放弃</button>
+  <button id="saveBtn" class="primary" type="button">保存并部署</button>
+</div>
+
+<dialog id="cardDlg">
+  <form id="cardForm">
+    <div class="dlg-head"><h2>编辑链接</h2><a id="cardOpen" href="#" target="_blank" rel="noopener noreferrer">打开 ↗</a></div>
+    <label>网址<input id="fUrl" type="text" spellcheck="false" autocomplete="off" placeholder="https://…"></label>
+    <label>名称<input id="fName" type="text" spellcheck="false" autocomplete="off" placeholder="不填就显示域名"></label>
+    <label>图标<input id="fIcon" type="text" spellcheck="false" autocomplete="off" placeholder="图标 URL，可不填"></label>
+    <p class="err" id="cardErr"></p>
+    <menu>
+      <button type="button" class="danger" id="cardDel">删除</button>
+      <button type="button" id="cardCancel">取消</button>
+      <button type="submit" class="primary">保存</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="catDlg">
+  <form id="catForm">
+    <div class="dlg-head"><h2>编辑分类</h2></div>
+    <label>名称<input id="cName" type="text" autocomplete="off"></label>
+    <label>图标<input id="cIcon" type="text" spellcheck="false" autocomplete="off" placeholder="一个 Emoji，如 🛠️"></label>
+    <p class="err" id="catErr"></p>
+    <menu>
+      <button type="button" class="danger" id="catDel">删除分类</button>
+      <button type="button" id="catCancel">取消</button>
+      <button type="submit" class="primary">保存</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="setDlg">
+  <form id="setForm">
+    <div class="dlg-head"><h2>访问令牌与仓库</h2></div>
+    <p class="hint" id="setHint">令牌只保存在本浏览器，不会写进仓库。</p>
+    <label>细粒度 PAT<input id="sToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <label>仓库<input id="sRepo" type="text" spellcheck="false" autocomplete="off" placeholder="owner/name"></label>
+    <p class="err" id="setErr"></p>
+    <menu>
+      <button type="button" class="danger" id="sClear">清除令牌</button>
+      <button type="button" id="sCancel">取消</button>
+      <button type="submit" class="primary">保存</button>
+    </menu>
+  </form>
+</dialog>
 
 <script>
 const escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -167,6 +287,23 @@ const searchText = l => {
   return [l.url, n, pyKey(n), pyFirst(n)].join(" ").toLowerCase();
 };
 
+const API = "https://api.github.com";
+const TOKEN_KEY = "nav-admin-token";
+const REPO_KEY = "nav-admin-repo";
+const REPO = (() => {
+  const q = new URLSearchParams(location.search).get("repo");
+  if (q) localStorage.setItem(REPO_KEY, q);
+  const saved = q || localStorage.getItem(REPO_KEY);
+  if (saved) return saved;
+  const host = location.hostname;
+  if (!/\.github\.io$/i.test(host)) return "";
+  const seg = location.pathname.split("/").filter(Boolean)[0] || "";
+  return host.split(".")[0] + "/" + (seg.includes(".") ? host : seg || host);
+})();
+const hasToken = () => !!localStorage.getItem(TOKEN_KEY);
+const b64Decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64Encode = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(""));
+
 let pinyinPending = null;
 const loadPinyin = () => {
   if (window.pinyin) return Promise.resolve();
@@ -183,6 +320,10 @@ const loadPinyin = () => {
   return pinyinPending;
 };
 const sortByKey = list => window.pinyin ? list.sort((a, b) => a.key.localeCompare(b.key)) : list;
+const withKey = (items, get) => items
+  .map(item => ({ item, key: pyKey(get(item)) }))
+  .sort((a, b) => a.key.localeCompare(b.key))
+  .map(x => x.item);
 
 const iconCandidates = link => {
   const out = [];
@@ -225,6 +366,7 @@ const search = document.getElementById("search");
 const sideNav = document.getElementById("sideNav");
 const navToggle = document.getElementById("navToggle");
 const navBackdrop = document.getElementById("navBackdrop");
+const editToggle = document.getElementById("editToggle");
 const header = document.querySelector("header");
 const isDrawer = () => getComputedStyle(document.documentElement).getPropertyValue("--nav-mode").trim() !== "docked";
 let navW = 0;
@@ -239,6 +381,9 @@ const measure = () => {
 let config = { categories: [] };
 let linksFailed = false;
 let dataLoaded = false;
+let editMode = false;
+let dirty = 0;
+let sha = null;
 
 async function loadLinks() {
   const c = new AbortController();
@@ -257,11 +402,26 @@ async function loadLinks() {
   return false;
 }
 
-function cardHTML(link) {
+async function api(path, opts = {}) {
+  if (!REPO) throw new Error("无法从当前网址识别仓库，请在设置里填写 owner/name");
+  const headers = {
+    "X-GitHub-Api-Version": "2026-03-10",
+    "Accept": "application/vnd.github+json",
+    ...(opts.headers || {}),
+  };
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) headers.Authorization = "Bearer " + token;
+  const r = await fetch(`${API}/repos/${REPO}/${path}`, { ...opts, headers });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${r.status} ${j.message || r.statusText}`);
+  return j;
+}
+
+function cardHTML(link, ci, li) {
   const host = hostOf(link.url);
   const name = nameOf(link);
   return `
-    <a class="card" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" data-icon="${esc(link.icon || "")}">
+    <a class="card" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" data-icon="${esc(link.icon || "")}" data-ci="${ci}" data-li="${li}">
       <img alt="" loading="lazy" decoding="async">
       <span class="fb">${host ? esc((host.replace(/^www\./, "")[0] || "?").toUpperCase()) : "?"}</span>
       <span class="info">
@@ -274,19 +434,23 @@ function cardHTML(link) {
 function render(q) {
   q = (q || "").trim().toLowerCase();
   let html = "", nav = "", total = 0;
-  const cats = sortByKey(config.categories.map(cat => ({ cat, key: pyKey(cat.name || "") })));
+  const cats = sortByKey(config.categories.map((cat, ci) => ({ cat, ci, key: pyKey(cat.name || "") })));
   cats.forEach((entry, i) => {
     const links = sortByKey((entry.cat.links || [])
-      .map(normalize)
-      .filter(l => safeUrl(l.url))
-      .filter(l => !q || searchText(l).includes(q))
-      .map(link => ({ link, key: pyKey(nameOf(link)) })));
-    if (!links.length) return;
+      .map((l, li) => ({ link: normalize(l), li }))
+      .filter(x => safeUrl(x.link.url))
+      .filter(x => !q || searchText(x.link).includes(q))
+      .map(x => ({ ...x, key: pyKey(nameOf(x.link)) })));
+    if (!links.length && !(editMode && !q)) return;
     const icon = entry.cat.icon ? `<span class="ico" aria-hidden="true">${esc(entry.cat.icon)}</span>` : "";
     nav += `<a href="#cat-${i}">${icon}<span class="name">${esc(entry.cat.name)}</span></a>`;
     total += links.length;
-    html += `<section id="cat-${i}"><h2>${icon}${esc(entry.cat.name)}</h2><div class="grid">${links.map(x => cardHTML(x.link)).join("")}</div></section>`;
+    const tools = editMode
+      ? `<span class="sec-tools"><button type="button" data-act="add-link" data-ci="${entry.ci}">+ 链接</button><button type="button" data-act="edit-cat" data-ci="${entry.ci}">改名</button></span>`
+      : "";
+    html += `<section id="cat-${i}" data-ci="${entry.ci}"><h2>${icon}${esc(entry.cat.name)}${tools}</h2><div class="grid">${links.map(x => cardHTML(x.link, entry.ci, x.li)).join("")}</div></section>`;
   });
+  if (editMode) html += `<button id="addCat" type="button">+ 添加分类</button>`;
   content.innerHTML = html;
   sideNav.innerHTML = nav;
   measure();
@@ -354,16 +518,293 @@ function bindIconObserver() {
   content.querySelectorAll("a.card").forEach(a => iconObserver.observe(a));
 }
 
+const saveBar = document.getElementById("saveBar");
+const editStatusEl = document.getElementById("editStatus");
+const saveBtn = document.getElementById("saveBtn");
+const revertBtn = document.getElementById("revertBtn");
+const settingsBtn = document.getElementById("settingsBtn");
+const cardDlg = document.getElementById("cardDlg");
+const catDlg = document.getElementById("catDlg");
+const setDlg = document.getElementById("setDlg");
+const cardForm = document.getElementById("cardForm");
+const catForm = document.getElementById("catForm");
+const setForm = document.getElementById("setForm");
+const fUrl = document.getElementById("fUrl");
+const fName = document.getElementById("fName");
+const fIcon = document.getElementById("fIcon");
+const cName = document.getElementById("cName");
+const cIcon = document.getElementById("cIcon");
+const sToken = document.getElementById("sToken");
+const sRepo = document.getElementById("sRepo");
+const cardErr = document.getElementById("cardErr");
+const catErr = document.getElementById("catErr");
+const setErr = document.getElementById("setErr");
+const setHint = document.getElementById("setHint");
+const cardOpen = document.getElementById("cardOpen");
+
+const note = (msg, isErr) => {
+  editStatusEl.textContent = msg;
+  editStatusEl.classList.toggle("err", !!isErr);
+};
+
+function openCard(ci, li) {
+  const cat = config.categories[ci];
+  if (!cat) return;
+  const link = li < 0 ? {} : normalize(cat.links[li] || {});
+  cardDlg.dataset.ci = String(ci);
+  cardDlg.dataset.li = String(li);
+  fUrl.value = link.url || "";
+  fName.value = link.name || "";
+  fIcon.value = link.icon || "";
+  cardErr.textContent = "";
+  cardOpen.href = safeUrl(link.url) || "#";
+  cardDlg.showModal();
+  fUrl.focus();
+  fUrl.select();
+}
+
+cardForm.addEventListener("submit", e => {
+  e.preventDefault();
+  const ci = +cardDlg.dataset.ci, li = +cardDlg.dataset.li;
+  const cat = config.categories[ci];
+  if (!cat) return;
+  const url = fUrl.value.trim();
+  if (!safeUrl(url)) {
+    cardErr.textContent = "网址必须以 http:// 或 https:// 开头";
+    fUrl.focus();
+    return;
+  }
+  const link = { url };
+  const name = fName.value.trim();
+  const icon = fIcon.value.trim();
+  if (name) link.name = name;
+  if (icon) link.icon = icon;
+  cat.links = cat.links || [];
+  if (li < 0) cat.links.push(link);
+  else cat.links[li] = link;
+  dirty++;
+  cardDlg.close();
+  render(search.value);
+  note(`已修改 ${dirty} 项，记得保存`);
+});
+
+document.getElementById("cardDel").addEventListener("click", () => {
+  const li = +cardDlg.dataset.li;
+  if (li < 0) { cardDlg.close(); return; }
+  if (!confirm("删除这个链接？")) return;
+  const cat = config.categories[+cardDlg.dataset.ci];
+  cat.links.splice(li, 1);
+  dirty++;
+  cardDlg.close();
+  render(search.value);
+  note(`已修改 ${dirty} 项，记得保存`);
+});
+
+document.getElementById("cardCancel").addEventListener("click", () => cardDlg.close());
+
+function openCat(ci) {
+  const cat = ci < 0 ? { name: "", links: [] } : config.categories[ci];
+  if (!cat) return;
+  catDlg.dataset.ci = String(ci);
+  cName.value = cat.name || "";
+  cIcon.value = cat.icon || "";
+  catErr.textContent = "";
+  catDlg.showModal();
+  cName.focus();
+  cName.select();
+}
+
+catForm.addEventListener("submit", e => {
+  e.preventDefault();
+  const ci = +catDlg.dataset.ci;
+  const name = cName.value.trim();
+  if (!name) { catErr.textContent = "分类名不能为空"; cName.focus(); return; }
+  const icon = cIcon.value.trim();
+  const cat = ci < 0 ? { name, links: [] } : config.categories[ci];
+  if (!cat) return;
+  cat.name = name;
+  if (icon) cat.icon = icon;
+  else delete cat.icon;
+  if (ci < 0) config.categories.push(cat);
+  dirty++;
+  catDlg.close();
+  render(search.value);
+  note(`已修改 ${dirty} 项，记得保存`);
+});
+
+document.getElementById("catDel").addEventListener("click", () => {
+  const ci = +catDlg.dataset.ci;
+  if (ci < 0) { catDlg.close(); return; }
+  if (!confirm("删除这个分类和它下面的全部链接？")) return;
+  config.categories.splice(ci, 1);
+  dirty++;
+  catDlg.close();
+  render(search.value);
+  note(`已修改 ${dirty} 项，记得保存`);
+});
+
+document.getElementById("catCancel").addEventListener("click", () => catDlg.close());
+
+content.addEventListener("click", e => {
+  if (!editMode) return;
+  const card = e.target.closest("a.card");
+  if (card) {
+    e.preventDefault();
+    openCard(+card.dataset.ci, +card.dataset.li);
+    return;
+  }
+  const btn = e.target.closest("button[data-act]");
+  if (btn) {
+    const ci = +btn.dataset.ci;
+    if (btn.dataset.act === "add-link") openCard(ci, -1);
+    else if (btn.dataset.act === "edit-cat") openCat(ci);
+    return;
+  }
+  if (e.target.id === "addCat") openCat(-1);
+});
+
+function openSettings(hint) {
+  sToken.value = localStorage.getItem(TOKEN_KEY) || "";
+  sRepo.value = REPO;
+  setErr.textContent = "";
+  setHint.textContent = hint || "令牌只保存在本浏览器，不会写进仓库；仓库一般能自动识别，推不出来时再填。";
+  setDlg.showModal();
+  (hint ? sToken : sRepo).focus();
+}
+
+setForm.addEventListener("submit", e => {
+  e.preventDefault();
+  const token = sToken.value.trim();
+  const repo = sRepo.value.trim();
+  if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    setErr.textContent = "仓库要写成 owner/name";
+    sRepo.focus();
+    return;
+  }
+  if (repo && repo !== REPO) {
+    localStorage.setItem(REPO_KEY, repo);
+    location.reload();
+    return;
+  }
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  setDlg.close();
+  if (token && !editMode) setEdit(true);
+});
+
+document.getElementById("sClear").addEventListener("click", () => {
+  localStorage.removeItem(TOKEN_KEY);
+  setDlg.close();
+  if (editMode) setEdit(false);
+  else note("令牌已清除");
+});
+
+document.getElementById("sCancel").addEventListener("click", () => setDlg.close());
+
+function collect() {
+  return config.categories
+    .map(cat => {
+      const out = { name: String(cat.name || "").trim(), links: [] };
+      if (cat.icon) out.icon = cat.icon;
+      (cat.links || []).forEach(l => {
+        const x = normalize(l);
+        const url = safeUrl(x.url);
+        if (!url) return;
+        const link = { url };
+        if (x.name) link.name = String(x.name).trim();
+        if (x.icon) link.icon = x.icon;
+        out.links.push(link);
+      });
+      return out;
+    })
+    .filter(cat => cat.name);
+}
+
+function sortData(data) {
+  if (!window.pinyin) return data;
+  return withKey(data, cat => cat.name).map(cat => {
+    cat.links = withKey(cat.links, link => nameOf(link));
+    return cat;
+  });
+}
+
+async function save() {
+  if (!dirty) return;
+  if (!hasToken()) { openSettings("保存需要令牌：粘一个只有本仓库 Contents 读写权限的 PAT"); return; }
+  saveBtn.disabled = true;
+  note("提交中…");
+  try {
+    const data = { categories: sortData(collect()) };
+    if (!sha) sha = (await api("contents/links.json")).sha;
+    const res = await api("contents/links.json", {
+      method: "PUT",
+      body: JSON.stringify({
+        message: "通过主页编辑更新 links.json",
+        content: b64Encode(JSON.stringify(data, null, 2) + "\n"),
+        sha,
+      }),
+    });
+    sha = res.content.sha;
+    config.categories = data.categories;
+    dirty = 0;
+    render(search.value);
+    note("已提交 ✓ 等待部署…");
+    pollDeploy(res.commit.sha);
+  } catch (e) {
+    note("保存失败：" + e.message, true);
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+
+async function pollDeploy(commitSha) {
+  for (let i = 0; i < 24; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    try {
+      const builds = await api("pages/builds?per_page=5");
+      const b = builds.find(x => x.commit === commitSha);
+      if (b && b.status === "built") { note("已发布 ✓ 刷新即可看到"); return; }
+      if (b && b.status === "errored") { note("构建失败，去仓库 Actions 页看日志", true); return; }
+    } catch (e) {
+      note("已提交 ✓（无法查询部署状态，约 1 分钟后生效）");
+      return;
+    }
+  }
+  note("已提交 ✓（部署耗时较久，稍后刷新查看）");
+}
+
+async function revert() {
+  if (dirty && !confirm("放弃所有未保存的修改？")) return;
+  const ok = await loadLinks();
+  linksFailed = !ok;
+  dirty = 0;
+  sha = null;
+  render(search.value);
+  note("已恢复到线上版本");
+}
+
+function setEdit(on) {
+  if (on === editMode) return;
+  if (on && !hasToken()) { openSettings("编辑需要令牌：粘一个只有本仓库 Contents 读写权限的 PAT"); return; }
+  if (!on && dirty && !confirm("有未保存的修改，退出会丢弃，继续？")) return;
+  editMode = on;
+  if (!on) { dirty = 0; sha = null; }
+  document.documentElement.classList.toggle("editing", editMode);
+  editToggle.setAttribute("aria-pressed", String(editMode));
+  search.value = "";
+  render("");
+  note(editMode ? "点卡片改链接，点分类的「改名」改分类" : "");
+}
+
+editToggle.addEventListener("click", () => setEdit(!editMode));
+settingsBtn.addEventListener("click", () => openSettings());
+revertBtn.addEventListener("click", revert);
+saveBtn.addEventListener("click", save);
+
 (() => {
   const a = document.getElementById("repoLink");
-  const host = location.hostname;
-  const seg = location.pathname.split("/").filter(Boolean)[0] || "";
-  const repo = /\.github\.io$/i.test(host)
-    ? host.split(".")[0] + "/" + (seg.includes(".") ? host : seg || host)
-    : (localStorage.getItem("nav-admin-repo") || "");
-  if (!repo) { a.remove(); return; }
-  a.href = "https://github.com/" + repo;
-  a.textContent = repo.split("/")[0] + " · 个人导航 · GitHub";
+  if (!REPO) { a.remove(); return; }
+  a.href = "https://github.com/" + REPO;
+  a.textContent = REPO.split("/")[0] + " · 个人导航 · GitHub";
 })();
 
 loadPinyin().then(() => {
