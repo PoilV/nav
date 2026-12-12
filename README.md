@@ -79,6 +79,7 @@
 
 - **单文件、无构建**：展示、搜索、编辑全都内联在一个页面里，复制 `index.html`、`links.json`、`favicon.svg` 就能跑；不引入打包器、框架或依赖链。
 - **系统色 + `color-scheme`**：`Canvas` / `Field` / `CanvasText` / `AccentColor` 自动跟随系统明暗与强调色，不维护主题表；`color-mix` 用来做半透明边框、阴影和遮罩。
+- **挡住强制深色扩展**：页面自己就有深色模式，所以 `<head>` 里放了 Dark Reader 官方认可的 `<meta name="darkreader-lock">`；没有它，Dark Reader 会把系统色重绘成一套海军蓝（`Canvas` 被改成 `#0e3365` 那种）。`<meta name="color-scheme" content="light dark">` 是同一件事的声明，顺带避免首帧白闪。
 - **唯一断点 `56.25em`**：默认 16px 下等于 900px；用 `em` 是为了跟随用户默认字号缩放。手机抽屉和桌面常驻只是 CSS 里的两种形态，JS 只读 `--nav-mode`，不在两边各写一份断点。
 - **`--headerh` / `--navw` 由 JS 实测**：顶栏高度用 `ResizeObserver` 监听 `header` 的 border-box，盒子一变就重算（padding、字号、换行引起的尺寸变化都不会漏），不依赖 `resize` 事件；侧栏宽度只增不减，搜索过滤时不会抖动。
 - **排序用 `pyKey`**：pinyin-pro 转写后去声调、转小写、去掉非字母数字，得到纯 ASCII key，中英文按读音混排；pinyin-pro 用 unpkg 裸地址、不锁版本（项目追新，见 AGENTS §1），并动态异步加载：首屏先按文件顺序显示，脚本到达后再重排一次，加载失败或挂起时退回原文匹配与文件顺序，不阻塞首屏。
