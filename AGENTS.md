@@ -107,7 +107,7 @@ ECMA-262 只定义**语言核心**（语法、内置对象、语义）。DOM、`
 
 新特性先确认 Baseline；本项目按“近两年主流浏览器可用”执行，达不到就降级或不用。
 
-**用户主用 Firefox**：新特性先确认 Firefox 可用，再按 Baseline 看 Chromium / Safari。只在 Chromium 上验证过不算通过；本机只有 Edge 时，Edge 的结果只能当参考，不能当结论。
+**用户主用 Firefox**：新特性先确认 Firefox 可用，再按 Baseline 看 Chromium / Safari。只在 Chromium 上验证过不算通过。本机装的是 MSIX 版 Firefox 161 与 Edge；Playwright 没有 Firefox 内核，自动化只能驱动系统 Edge（`--browser=msedge`），所以 Firefox 的观感要么用 CUA 驱动窗口，要么请用户人工确认——Chromium 通过不等于 Firefox 通过。
 
 ## 4. 代码约定
 
