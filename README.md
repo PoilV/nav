@@ -103,7 +103,8 @@
 - **颜色跟随系统**：主按钮文字用 `AccentColorText`，错误/危险态用 `--alert`（`AccentColor` 与 `CanvasText` 混合），不写死 `#fff` / `#e11d48`。
 - **Base64 与 UTF-8**：用原生 `TextEncoder` / `TextDecoder` 在字节和字符串之间转换，不再用已废弃的 `escape` / `unescape`（Annex B 遗留物），行为不变。
 
-- **无障碍细节**：三个 `<dialog>` 都用 `aria-labelledby` 指向自己的 `<h2>`（读屏会念出“编辑链接”而不是笼统的“对话框”）；状态区空时不再 `display: none`，而是靠 `:not(:empty)` 给内边距，避免 `role="status"` 被移出无障碍树而漏播报；侧栏高亮同时带 `aria-current="true"`。
+- **无障碍细节**：三个 `<dialog>` 都用 `aria-labelledby` 指向自己的 `<h2>`（读屏会念出“编辑链接”而不是笼统的“对话框”）；状态区空时不再 `display: none`，而是靠 `:not(:empty)` 给内边距，避免 `role="status"` 被移出无障碍树而漏播报；侧栏高亮同时带 `aria-current="true"`；抽屉遮罩是装饰层，标了 `aria-hidden="true"`。
+- **渐进的现代 API**：断点判断用 `matchMedia("(min-width: 56.25em)")` 而不是读 `--nav-mode` 的计算值（值在 CSS 和 JS 各写一次，改要同步）；卡片图标带 `width`/`height` 让浏览器在图片到达前就留好位置；`<meta name="theme-color">` 由 JS 从 `body` 的计算背景色同步，深浅色切换时跟着变，不写死颜色。
 - **尊重减少动效**：`prefers-reduced-motion: reduce` 下关掉 `body` / `main` / 侧栏 / 卡片的过渡和 hover 位移，分类跳转也从 `smooth` 换成 `auto`。
 
 ### links.json

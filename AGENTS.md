@@ -111,7 +111,7 @@ ECMA-262 只定义**语言核心**（语法、内置对象、语义）。DOM、`
 ## 4. 代码约定
 
 - 2 空格缩进、双引号、语句结尾分号；用 `const` / 箭头函数；小工具函数集中在脚本顶部。
-- CSS 走 `:root` 自定义属性 + 系统颜色（`Canvas`、`Field`、`CanvasText`、`AccentColor`、`AccentColorText`），暗色模式靠 `color-scheme` 自动跟随，不写死颜色；错误/危险态没有系统专用色，用 `color-mix` 从 `AccentColor` 与 `CanvasText` 派生；全站唯一断点 `56.25em`；不用 `!important`。
+- CSS 走 `:root` 自定义属性 + 系统颜色（`Canvas`、`Field`、`CanvasText`、`AccentColor`、`AccentColorText`），暗色模式靠 `color-scheme` 自动跟随，不写死颜色；错误/危险态没有系统专用色，用 `color-mix` 从 `AccentColor` 与 `CanvasText` 派生；全站唯一断点 `56.25em`（CSS 一套，`matchMedia` 里各写一次，改要同步）；不用 `!important`。
 - 代码里不写注释（HTML/CSS/JS/SVG 都不写）；原因和取舍写进 `README.md` 的「实现说明」一节。改行为前先读，改完同步。
 - 任何拼进 HTML 的字符串一律过 `esc()`；`links.json` 视为不可信输入：拼进 `href` 的地址先过协议白名单，只放行 `http(s)`。
 - 保持单文件：样式和脚本都内联在 `index.html` 里。新增共享 JS/CSS 文件前先确认必要性。

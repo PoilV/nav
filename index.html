@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color">
 <title>导航</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
@@ -214,7 +215,7 @@
 </header>
 
 <nav id="sideNav" aria-label="分类导航"></nav>
-<div id="navBackdrop"></div>
+<div id="navBackdrop" aria-hidden="true"></div>
 
 <main>
   <div id="status" role="status">加载中…</div>
@@ -374,7 +375,8 @@ const navToggle = document.getElementById("navToggle");
 const navBackdrop = document.getElementById("navBackdrop");
 const editToggle = document.getElementById("editToggle");
 const header = document.querySelector("header");
-const isDrawer = () => getComputedStyle(document.documentElement).getPropertyValue("--nav-mode").trim() !== "docked";
+const drawerMQ = matchMedia("(min-width: 56.25em)");
+const isDrawer = () => !drawerMQ.matches;
 let navW = 0;
 const measure = () => {
   document.documentElement.style.setProperty("--headerh", header.offsetHeight + "px");
@@ -428,7 +430,7 @@ function cardHTML(link, ci, li) {
   const name = nameOf(link);
   return `
     <a class="card" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" data-icon="${esc(link.icon || "")}" data-ci="${ci}" data-li="${li}">
-      <img alt="" loading="lazy" decoding="async">
+      <img alt="" width="32" height="32" loading="lazy" decoding="async">
       <span class="fb">${host ? esc((host.replace(/^www\./, "")[0] || "?").toUpperCase()) : "?"}</span>
       <span class="info">
         <span class="name" title="${esc(name)}">${esc(name)}</span>
@@ -812,6 +814,11 @@ editToggle.addEventListener("click", () => setEdit(!editMode));
 settingsBtn.addEventListener("click", () => openSettings());
 revertBtn.addEventListener("click", revert);
 saveBtn.addEventListener("click", save);
+
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+const syncTheme = () => { themeMeta.content = getComputedStyle(document.body).backgroundColor; };
+syncTheme();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncTheme);
 
 (() => {
   const a = document.getElementById("repoLink");
