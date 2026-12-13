@@ -34,7 +34,7 @@
     border-bottom: 1px solid var(--border);
   }
   header h1 { font-size: 20px; font-weight: 700; white-space: nowrap; }
-  .nav-toggle, .admin-link {
+  .nav-toggle, .icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; flex-shrink: 0;
     border: 1px solid var(--border); border-radius: 8px;
@@ -42,7 +42,7 @@
     font: inherit;
     text-decoration: none;
   }
-  .nav-toggle .ico, .admin-link .ico { font-size: 17px; line-height: 1; }
+  .nav-toggle .ico, .icon-btn .ico { font-size: 17px; line-height: 1; }
   .nav-toggle:hover { border-color: var(--accent); }
   #editToggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .search-box {
@@ -57,7 +57,7 @@
     background: var(--card); color: var(--text);
   }
   #search:focus { border-color: var(--accent); }
-  .admin-link:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
 
   #sideNav {
     position: fixed; top: 0; bottom: 0; left: 0; z-index: 20;
@@ -211,7 +211,7 @@
     <span class="ico" aria-hidden="true">🔍</span>
     <input id="search" type="search" placeholder="搜索" aria-label="搜索" autocomplete="off" spellcheck="false">
   </div>
-  <button id="editToggle" class="admin-link" type="button" aria-label="编辑模式" aria-pressed="false"><span class="ico" aria-hidden="true">✎</span></button>
+  <button id="editToggle" class="icon-btn" type="button" aria-label="编辑模式" aria-pressed="false"><span class="ico" aria-hidden="true">✎</span></button>
 </header>
 
 <nav id="sideNav" aria-label="分类导航"></nav>
@@ -531,7 +531,6 @@ function bindIconObserver() {
   content.querySelectorAll("a.card").forEach(a => iconObserver.observe(a));
 }
 
-const saveBar = document.getElementById("saveBar");
 const editStatusEl = document.getElementById("editStatus");
 const saveBtn = document.getElementById("saveBtn");
 const revertBtn = document.getElementById("revertBtn");
