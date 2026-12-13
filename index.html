@@ -85,8 +85,8 @@
   html.nav-open #navBackdrop { display: block; }
 
   main { transition: margin-left .2s; }
-  #status { text-align: center; font-size: 13px; padding: 24px 0; }
-  #status:empty { display: none; }
+  #status { text-align: center; font-size: 13px; }
+  #status:not(:empty) { padding: 24px 0; }
   section { max-width: 1080px; margin: 24px auto; padding: 0 24px; }
   section h2 {
     display: flex; align-items: center; gap: 8px;
@@ -194,6 +194,11 @@
     #saveBar { justify-content: flex-end; }
     #editStatus { flex: 1 1 auto; max-width: 42vw; text-align: left; }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    body, main, #sideNav, a.card { transition: none; }
+    a.card:hover { transform: none; }
+  }
 </style>
 </head>
 <body>
@@ -224,9 +229,9 @@
   <button id="saveBtn" class="primary" type="button">保存并部署</button>
 </div>
 
-<dialog id="cardDlg">
+<dialog id="cardDlg" aria-labelledby="cardTitle">
   <form id="cardForm">
-    <div class="dlg-head"><h2>编辑链接</h2><a id="cardOpen" href="#" target="_blank" rel="noopener noreferrer">打开 ↗</a></div>
+    <div class="dlg-head"><h2 id="cardTitle">编辑链接</h2><a id="cardOpen" href="#" target="_blank" rel="noopener noreferrer" hidden>打开 ↗</a></div>
     <label>网址<input id="fUrl" type="text" spellcheck="false" autocomplete="off" placeholder="https://…"></label>
     <label>名称<input id="fName" type="text" spellcheck="false" autocomplete="off" placeholder="不填就显示域名"></label>
     <label>图标<input id="fIcon" type="text" spellcheck="false" autocomplete="off" placeholder="图标 URL，可不填"></label>
@@ -239,9 +244,9 @@
   </form>
 </dialog>
 
-<dialog id="catDlg">
+<dialog id="catDlg" aria-labelledby="catTitle">
   <form id="catForm">
-    <div class="dlg-head"><h2>编辑分类</h2></div>
+    <div class="dlg-head"><h2 id="catTitle">编辑分类</h2></div>
     <label>名称<input id="cName" type="text" autocomplete="off"></label>
     <label>图标<input id="cIcon" type="text" spellcheck="false" autocomplete="off" placeholder="一个 Emoji，如 🛠️"></label>
     <p class="err" id="catErr"></p>
@@ -253,9 +258,9 @@
   </form>
 </dialog>
 
-<dialog id="setDlg">
+<dialog id="setDlg" aria-labelledby="setTitle">
   <form id="setForm">
-    <div class="dlg-head"><h2>访问令牌与仓库</h2></div>
+    <div class="dlg-head"><h2 id="setTitle">访问令牌与仓库</h2></div>
     <p class="hint" id="setHint">令牌只保存在本浏览器，不会写进仓库。</p>
     <label>细粒度 PAT<input id="sToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
     <label>仓库<input id="sRepo" type="text" spellcheck="false" autocomplete="off" placeholder="owner/name"></label>
@@ -466,10 +471,15 @@ function render(q) {
 
 const navIsOpen = () => document.documentElement.classList.contains("nav-open");
 const isAtBottom = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+const markActive = (a, on) => {
+  a.classList.toggle("active", on);
+  if (on) a.setAttribute("aria-current", "true");
+  else a.removeAttribute("aria-current");
+};
 const activateLast = () => {
   const items = sideNav.querySelectorAll("a");
   const last = items[items.length - 1];
-  if (last) items.forEach(a => a.classList.toggle("active", a === last));
+  if (last) items.forEach(a => markActive(a, a === last));
 };
 function setNavOpen(open) {
   document.documentElement.classList.toggle("nav-open", open);
@@ -487,7 +497,7 @@ sideNav.addEventListener("click", e => {
   if (!a) return;
   e.preventDefault();
   const sec = document.getElementById(a.hash.slice(1));
-  if (sec) sec.scrollIntoView({ behavior: "smooth" });
+  if (sec) sec.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   if (isDrawer()) setNavOpen(false);
 });
 
@@ -498,7 +508,7 @@ function bindNavObserver() {
     if (isAtBottom()) return;
     for (const en of entries) {
       if (en.isIntersecting) {
-        sideNav.querySelectorAll("a").forEach(a => a.classList.toggle("active", a.hash === "#" + en.target.id));
+        sideNav.querySelectorAll("a").forEach(a => markActive(a, a.hash === "#" + en.target.id));
       }
     }
   }, { rootMargin: "-25% 0px -65% 0px" });
@@ -558,7 +568,9 @@ function openCard(ci, li) {
   fName.value = link.name || "";
   fIcon.value = link.icon || "";
   cardErr.textContent = "";
-  cardOpen.href = safeUrl(link.url) || "#";
+  const url = safeUrl(link.url);
+  cardOpen.hidden = !url;
+  cardOpen.href = url || "#";
   cardDlg.showModal();
   fUrl.focus();
   fUrl.select();

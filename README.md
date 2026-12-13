@@ -103,6 +103,9 @@
 - **颜色跟随系统**：主按钮文字用 `AccentColorText`，错误/危险态用 `--alert`（`AccentColor` 与 `CanvasText` 混合），不写死 `#fff` / `#e11d48`。
 - **Base64 与 UTF-8**：用原生 `TextEncoder` / `TextDecoder` 在字节和字符串之间转换，不再用已废弃的 `escape` / `unescape`（Annex B 遗留物），行为不变。
 
+- **无障碍细节**：三个 `<dialog>` 都用 `aria-labelledby` 指向自己的 `<h2>`（读屏会念出“编辑链接”而不是笼统的“对话框”）；状态区空时不再 `display: none`，而是靠 `:not(:empty)` 给内边距，避免 `role="status"` 被移出无障碍树而漏播报；侧栏高亮同时带 `aria-current="true"`。
+- **尊重减少动效**：`prefers-reduced-motion: reduce` 下关掉 `body` / `main` / 侧栏 / 卡片的过渡和 hover 位移，分类跳转也从 `smooth` 换成 `auto`。
+
 ### links.json
 
 - **唯一数据文件**：分类和链接按拼音序保存；编辑保存时重排；页面加载时再排一次，手工改乱也不影响显示。
