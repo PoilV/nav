@@ -1,3 +1,2 @@
-# Playwright CLI output (may contain credentials)
-.playwright-cli/
+# 本地协作产物（skills、测试脚本等）
 .agents/
