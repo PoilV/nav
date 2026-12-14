@@ -80,6 +80,7 @@
 
 - **单文件、无构建**：展示、搜索、编辑全都内联在一个页面里，复制 `index.html`、`links.json`、`favicon.svg` 就能跑；不引入打包器、框架或依赖链。
 - **系统色 + `color-scheme`**：`Canvas` / `Field` / `CanvasText` / `AccentColor` 自动跟随系统明暗与强调色，不维护主题表；`color-mix` 用来做半透明边框、阴影和遮罩。
+- **尽早声明深浅色**：`<head>` 里一段小脚本把 `html[data-theme]` 同步成 `dark` / `light`（跟随 `prefers-color-scheme`，切换时更新）。除了给样式用，主要是给 Dark Reader 这类扩展的"这页有没有暗色"检测提供一个**不依赖布局**的标记——它只认 `html[data-theme="dark"]`、`.dark` 类或严格的 `color-scheme: dark`；都没有就去量像素，冷启动时可能量到尚未上样式的白底而误判，于是整站被重绘。实测本页在深色下会被判为"自带暗色"而跳过。
 - **挡住首帧白闪**：`<head>` 里的 `<meta name="color-scheme" content="light dark">` 和 CSS 的 `color-scheme` 一起声明深浅两套，浏览器在样式解析前就知道该用哪套。页面不处理第三方强制深色扩展（Dark Reader 之类），需要时在扩展里对该站关闭。
 - **唯一断点 `56.25em`**：默认 16px 下等于 900px；用 `em` 是为了跟随用户默认字号缩放。手机抽屉和桌面常驻只是 CSS 里的两种形态，JS 只读 `--nav-mode`，不在两边各写一份断点。
 - **`--headerh` / `--navw` 由 JS 实测**：顶栏高度用 `ResizeObserver` 监听 `header` 的 border-box，盒子一变就重算（padding、字号、换行引起的尺寸变化都不会漏），不依赖 `resize` 事件；侧栏宽度只增不减，搜索过滤时不会抖动。
