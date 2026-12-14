@@ -232,7 +232,7 @@
 </main>
 
 <div id="saveBar">
-  <span id="editStatus"></span>
+  <span id="editStatus" role="status"></span>
   <button id="settingsBtn" type="button">设置</button>
   <button id="revertBtn" type="button">放弃</button>
   <button id="saveBtn" class="primary" type="button">保存并部署</button>
@@ -305,18 +305,19 @@ const searchText = l => {
 const API = "https://api.github.com";
 const TOKEN_KEY = "nav-admin-token";
 const REPO_KEY = "nav-admin-repo";
+const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const REPO = (() => {
   const q = new URLSearchParams(location.search).get("repo");
-  if (q) localStorage.setItem(REPO_KEY, q);
-  const saved = q || localStorage.getItem(REPO_KEY);
-  if (saved) return saved;
+  if (q && REPO_RE.test(q)) localStorage.setItem(REPO_KEY, q);
+  const saved = q && REPO_RE.test(q) ? q : localStorage.getItem(REPO_KEY);
+  if (saved && REPO_RE.test(saved)) return saved;
+  if (saved) localStorage.removeItem(REPO_KEY);
   const host = location.hostname;
   if (!/\.github\.io$/i.test(host)) return "";
   const seg = location.pathname.split("/").filter(Boolean)[0] || "";
   return host.split(".")[0] + "/" + (seg.includes(".") ? host : seg || host);
 })();
 const hasToken = () => !!localStorage.getItem(TOKEN_KEY);
-const b64Decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0)));
 const b64Encode = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(""));
 
 let pinyinPending = null;
@@ -400,6 +401,8 @@ let dataLoaded = false;
 let editMode = false;
 let dirty = 0;
 let sha = null;
+let snapshot = null;
+const cloneData = () => JSON.parse(JSON.stringify(config.categories));
 
 async function loadLinks() {
   const c = new AbortController();
@@ -429,7 +432,11 @@ async function api(path, opts = {}) {
   if (token) headers.Authorization = "Bearer " + token;
   const r = await fetch(`${API}/repos/${REPO}/${path}`, { ...opts, headers });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`${r.status} ${j.message || r.statusText}`);
+  if (!r.ok) {
+    const e = new Error(`${r.status} ${j.message || r.statusText}`);
+    e.status = r.status;
+    throw e;
+  }
   return j;
 }
 
@@ -698,12 +705,13 @@ setForm.addEventListener("submit", e => {
   e.preventDefault();
   const token = sToken.value.trim();
   const repo = sRepo.value.trim();
-  if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+  if (repo && !REPO_RE.test(repo)) {
     setErr.textContent = "仓库要写成 owner/name";
     sRepo.focus();
     return;
   }
   if (repo && repo !== REPO) {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(REPO_KEY, repo);
     location.reload();
     return;
@@ -767,12 +775,14 @@ async function save() {
     });
     sha = res.content.sha;
     config.categories = data.categories;
+    snapshot = cloneData();
     dirty = 0;
     render(search.value);
     note("已提交 ✓ 等待部署…");
     pollDeploy(res.commit.sha);
   } catch (e) {
-    note("保存失败：" + e.message, true);
+    if (e.status === 409) note("保存失败：线上文件已被别处修改，请点「放弃」重新载入后再改", true);
+    else note("保存失败：" + e.message, true);
   } finally {
     saveBtn.disabled = false;
   }
@@ -798,16 +808,21 @@ async function revert() {
   if (dirty && !confirm("放弃所有未保存的修改？")) return;
   const ok = await loadLinks();
   linksFailed = !ok;
-  dirty = 0;
-  sha = null;
+  if (ok) {
+    dirty = 0;
+    sha = null;
+    snapshot = cloneData();
+  }
   render(search.value);
-  note("已恢复到线上版本");
+  note(ok ? "已恢复到线上版本" : "重新加载失败，请检查网络后重试", !ok);
 }
 
 function setEdit(on) {
   if (on === editMode) return;
   if (on && !hasToken()) { openSettings("编辑需要令牌：粘一个只有本仓库 Contents 读写权限的 PAT"); return; }
   if (!on && dirty && !confirm("有未保存的修改，退出会丢弃，继续？")) return;
+  if (on) snapshot = cloneData();
+  else if (dirty && snapshot) config.categories = snapshot;
   editMode = on;
   if (!on) { dirty = 0; sha = null; }
   document.documentElement.classList.toggle("editing", editMode);

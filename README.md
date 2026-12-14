@@ -98,14 +98,14 @@
 - **就地编辑**：点卡片弹出原生 `<dialog>`，字段预填当前值；分类标题旁「改名」改分类。原生 dialog 自带焦点约束、Esc 关闭和 `::backdrop`，不用手写键盘逻辑。
 - **校验在提交时做**：`safeUrl()` 拦掉非 `http(s)`，错误留在小窗里、不关闭对话框，和首页渲染用的是同一个白名单。
 - **空分类也渲染**：编辑模式下分类为空时照样显示（带「+ 链接」），否则新建完看不到东西；只有输入搜索词时才隐藏空分类。
-- **脏数据与放弃**：底部显示「已修改 N 项」；退出编辑或点「放弃」会 `confirm`，放弃后重新 `fetch("links.json")` 覆盖内存状态。
-- **保存**：用与渲染相同的 `withKey` / `pyKey` 重排分类和链接（pinyin-pro 没加载时跳过排序，避免用 fallback 顺序覆盖文件），2 空格缩进 + 末尾换行，提交信息固定 `通过主页编辑更新 links.json`；PUT 必带 `sha`，409 提示重新加载而不是覆盖。
-- **令牌与仓库**：细粒度 PAT 只存 `localStorage`（`nav-admin-token`），页面本身只 `fetch("links.json")`，不依赖 API；仓库识别优先级 `?repo=` → `localStorage` → `*.github.io` 推导 → 空。
+- **脏数据与放弃**：底部显示「已修改 N 项」；退出编辑时用进入编辑时的深拷贝快照还原，不发请求；点「放弃」则重新 `fetch("links.json")` 覆盖内存状态。两者都先 `confirm`，保存成功后快照同步为已提交数据。
+- **保存**：用与渲染相同的 `withKey` / `pyKey` 重排分类和链接（pinyin-pro 没加载时跳过排序，避免用 fallback 顺序覆盖文件），2 空格缩进 + 末尾换行，提交信息固定 `通过主页编辑更新 links.json`；PUT 必带 `sha`，遇到 409 保留旧 `sha`，提示点「放弃」重新载入，避免覆盖线上。
+- **令牌与仓库**：细粒度 PAT 只存 `localStorage`（`nav-admin-token`），页面本身只 `fetch("links.json")`，不依赖 API；仓库识别优先级 `?repo=` → `localStorage` → `*.github.io` 推导 → 空，前两者都要过 `owner/name` 校验；设置窗同时填令牌和仓库时，先存令牌再 `reload()`。
 - **部署轮询**：提交后最多轮询 24 次、每次 5 秒，查不到状态就提示“稍后刷新”，不阻塞保存。
 - **颜色跟随系统**：主按钮文字用 `AccentColorText`，错误/危险态用 `--alert`（`AccentColor` 与 `CanvasText` 混合），不写死 `#fff` / `#e11d48`。
-- **Base64 与 UTF-8**：用原生 `TextEncoder` / `TextDecoder` 在字节和字符串之间转换，不再用已废弃的 `escape` / `unescape`（Annex B 遗留物），行为不变。
+- **Base64 与 UTF-8**：用原生 `TextEncoder` 把字符串转成 UTF-8 字节再 `btoa`，不再用已废弃的 `escape` / `unescape`（Annex B 遗留物）。
 
-- **无障碍细节**：三个 `<dialog>` 都用 `aria-labelledby` 指向自己的 `<h2>`（读屏会念出“编辑链接”而不是笼统的“对话框”）；状态区空时不再 `display: none`，而是靠 `:not(:empty)` 给内边距，避免 `role="status"` 被移出无障碍树而漏播报；侧栏高亮同时带 `aria-current="true"`；抽屉遮罩是装饰层，标了 `aria-hidden="true"`。
+- **无障碍细节**：三个 `<dialog>` 都用 `aria-labelledby` 指向自己的 `<h2>`（读屏会念出“编辑链接”而不是笼统的“对话框”）；状态区空时不再 `display: none`，而是靠 `:not(:empty)` 给内边距，避免 `role="status"` 被移出无障碍树而漏播报；编辑保存状态同样带 `role="status"`，提交与部署结果会被播报；侧栏高亮同时带 `aria-current="true"`；抽屉遮罩是装饰层，标了 `aria-hidden="true"`。
 - **渐进的现代 API**：断点判断用 `matchMedia("(min-width: 56.25em)")` 而不是读 `--nav-mode` 的计算值（值在 CSS 和 JS 各写一次，改要同步）；卡片图标带 `width`/`height` 让浏览器在图片到达前就留好位置；`<meta name="theme-color">` 由 JS 从 `body` 的计算背景色同步，深浅色切换时跟着变，不写死颜色。
 - **尊重减少动效**：`prefers-reduced-motion: reduce` 下关掉 `body` / `main` / 侧栏 / 卡片的过渡和 hover 位移，分类跳转也从 `smooth` 换成 `auto`。
 
